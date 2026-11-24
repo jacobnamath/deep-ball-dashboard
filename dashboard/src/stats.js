@@ -11,10 +11,11 @@ export function matchesFilter(t, filter) {
 
 // Build one row per receiver from his deep targets.
 export function buildRows(receivers, deepTargets, filter = "all") {
-  // contested deep targets per receiver, counted from ALL deep targets
-  // (so the column doesn't change when you switch the filter)
+  // counted from ALL deep targets, so they don't change when you switch the filter
   const contestedCount = {};
+  const allDeepCount = {};
   for (const t of deepTargets) {
+    allDeepCount[t.receiver_id] = (allDeepCount[t.receiver_id] || 0) + 1;
     if (t.contested === true) {
       contestedCount[t.receiver_id] = (contestedCount[t.receiver_id] || 0) + 1;
     }
@@ -53,6 +54,7 @@ export function buildRows(receivers, deepTargets, filter = "all") {
         dpi,
         dpi_rate: dpi / deep,
         contested: contestedCount[r.receiver_id] || 0,
+        share_of_deep: deep / allDeepCount[r.receiver_id], // e.g. contested ÷ all his deep targets
       };
     });
 }

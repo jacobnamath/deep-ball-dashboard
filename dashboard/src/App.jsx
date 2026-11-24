@@ -26,6 +26,8 @@ const pct = (x) => (x == null ? "—" : (x * 100).toFixed(1) + "%");
 const num = (x) => (x == null ? "—" : x.toFixed(1));
 const int = (x) => (x == null ? "—" : Math.round(x).toLocaleString());
 
+// Columns. "labels" changes the header with the filter buttons;
+// "views" limits a column to certain filters (no "views" = always shown).
 const COLUMNS = [
   {
     key: "receiver", label: "Player", tip: "Receiver", align: "left",
@@ -37,17 +39,69 @@ const COLUMNS = [
     ),
   },
   { key: "team", label: "Team", tip: "Current team" },
-  { key: "deep_targets", label: "Deep tgts", tip: "Targets 20+ air yards, including DPIs drawn 20+ yards downfield" },
-  { key: "deep_per_game", label: "Deep / G", tip: "Deep targets per game", format: num },
-  { key: "deep_share", label: "Deep %", tip: "Share of all his targets that were deep", format: pct, shade: true },
-  { key: "catches", label: "Catches", tip: "Deep catches" },
-  { key: "catch_rate", label: "Catch %", tip: "Catches ÷ deep throws (DPIs don't count as throws)", format: pct, shade: true },
-  { key: "dpi", label: "DPIs", tip: "Defensive pass interference calls drawn on deep targets" },
-  { key: "dpi_rate", label: "DPI %", tip: "DPIs ÷ deep targets", format: pct, shade: true },
-  { key: "contested", label: "Contested", tip: "Deep targets FTN charted as contested (a defender in position to make a play on the ball)" },
-  { key: "deep_yards", label: "Deep yds", tip: "Receiving yards on his deep catches, including yards after the catch. DPI yards not included.", format: int },
-  { key: "rec_yards", label: "Rec yds", tip: "Total receiving yards (official), all targets", format: int },
+  {
+    key: "deep_targets",
+    labels: { all: "Deep tgts", contested: "Contested tgts", uncontested: "Uncontested tgts" },
+    tip: "Targets 20+ air yards, including DPIs drawn 20+ yards downfield, in the selected view",
+  },
+  {
+    key: "deep_per_game", format: num,
+    labels: { all: "Deep / G", contested: "Contested / G", uncontested: "Uncontested / G" },
+    tip: "Per game, in the selected view",
+  },
+  {
+    key: "deep_share", label: "Deep %", format: pct, shade: true, views: ["all"],
+    tip: "Share of all his targets that were deep",
+  },
+  {
+    key: "share_of_deep", label: "% of deep tgts", format: pct,
+    views: ["contested", "uncontested"],
+    tip: "Share of his deep targets that fall in the selected view",
+  },
+  {
+    key: "catches",
+    labels: { all: "Catches", contested: "Contested catches", uncontested: "Uncontested catches" },
+    tip: "Deep catches in the selected view",
+  },
+  {
+    key: "catch_rate", format: pct, shade: true,
+    labels: { all: "Catch %", contested: "Contested catch %", uncontested: "Uncontested catch %" },
+    tip: "Catches ÷ throws in the selected view (DPIs don't count as throws)",
+  },
+  {
+    key: "dpi",
+    labels: { all: "DPIs", contested: "Contested DPIs", uncontested: "Uncontested DPIs" },
+    tip: "Defensive pass interference calls drawn, in the selected view",
+  },
+  {
+    key: "dpi_rate", format: pct, shade: true,
+    labels: { all: "DPI %", contested: "Contested DPI %", uncontested: "Uncontested DPI %" },
+    tip: "DPIs ÷ targets in the selected view",
+  },
+  {
+    key: "contested", label: "Contested", views: ["all"],
+    tip: "Deep targets FTN charted as contested (a defender in position to make a play on the ball)",
+  },
+  {
+    key: "deep_yards", format: int,
+    labels: { all: "Deep yds", contested: "Contested yds", uncontested: "Uncontested yds" },
+    tip: "Receiving yards on deep catches in the selected view, including yards after the catch. DPI yards not included.",
+  },
+  { key: "rec_yards", label: "Rec yds", format: int, tip: "Total receiving yards (official), all targets" },
 ];
+
+// what one target is called in each view
+const TARGET_NAME = {
+  all: "deep target",
+  contested: "contested deep target",
+  uncontested: "uncontested deep target",
+};
+
+// "A", "A and B", "A, B and C"
+function listJoin(items) {
+  if (items.length <= 1) return items.join("");
+  return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+}
 
 function sortRows(rows, key, dir) {
   return [...rows].sort((a, b) => {
@@ -122,6 +176,10 @@ export default function App() {
   // every team that appears in the data, A to Z
   const teams = [...new Set(receivers.map((r) => r.team))].sort();
 
+  // columns for the current view, with their header text
+  const columns = COLUMNS.filter((c) => !c.views || c.views.includes(filter));
+  const labelOf = (c) => (c.labels ? c.labels[filter] : c.label);
+
   // everyone with enough deep targets (the shading compares against this group)
   const qualified = buildRows(receivers, deepTargets, filter).filter((r) => r.deep_targets >= minDeep);
 
@@ -134,7 +192,7 @@ export default function App() {
 
   // one color function per shaded column
   const shades = {};
-  for (const c of COLUMNS) {
+  for (const c of columns) {
     if (c.shade) shades[c.key] = shadeScale(qualified, c.key);
   }
 
@@ -179,6 +237,12 @@ export default function App() {
                 onClick={() => {
                   setFilter(f.value);
                   setPage(1);
+                  // if the sorted column isn't in the new view, go back to the default sort
+                  const sorted = COLUMNS.find((c) => c.key === sortKey);
+                  if (sorted?.views && !sorted.views.includes(f.value)) {
+                    setSortKey("deep_targets");
+                    setSortDir("desc");
+                  }
                 }}
               >
                 {f.label}
@@ -187,7 +251,7 @@ export default function App() {
           </div>
 
           <label>
-            Minimum deep targets
+            Minimum {TARGET_NAME[filter]}s
             <span className="slider-row">
               <input
                 type="range"
@@ -225,12 +289,12 @@ export default function App() {
         <p className="filter-note">{filterInfo.note}</p>
 
         <p className="count">
-          {plural(rows.length, "receiver")} with at least {plural(minDeep, "deep target")}
+          {plural(rows.length, "receiver")} with at least {plural(minDeep, TARGET_NAME[filter])}
           {team !== "ALL" ? ` on ${team}` : ""}. Click a player to see each throw.
         </p>
         <p className="shade-note">
-          Deep %, Catch % and DPI % are shaded against all qualified receivers: greener is above the
-          middle of the group, redder is below.
+          {listJoin(columns.filter((c) => c.shade).map(labelOf))} are shaded against all qualified
+          receivers: greener is above the middle of the group, redder is below.
         </p>
 
         <div className="table-wrap">
@@ -238,14 +302,14 @@ export default function App() {
             <thead>
               <tr>
                 <th className="rank" title="Rank in the current sort">#</th>
-                {COLUMNS.map((c) => (
+                {columns.map((c) => (
                   <th
                     key={c.key}
                     title={c.tip}
                     className={c.align === "left" ? "left" : ""}
                     onClick={() => clickHeader(c.key)}
                   >
-                    {c.label}
+                    {labelOf(c)}
                     {sortKey === c.key ? (sortDir === "desc" ? " ▼" : " ▲") : ""}
                   </th>
                 ))}
@@ -261,7 +325,7 @@ export default function App() {
                   onKeyDown={(e) => e.key === "Enter" && setSelectedId(r.receiver_id)}
                 >
                   <td className="rank">{start + i + 1}</td>
-                  {COLUMNS.map((c) => (
+                  {columns.map((c) => (
                     <td
                       key={c.key}
                       className={c.align === "left" ? "left" : ""}
