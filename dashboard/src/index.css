@@ -396,3 +396,11 @@ tr.clickable:focus-visible {
     margin-left: 0;
   }
 }
+
+footer p {
+  margin: 0 0 4px;
+}
+footer a {
+  color: var(--field);
+  font-weight: 600;
+}

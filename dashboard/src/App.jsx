@@ -369,8 +369,17 @@ export default function App() {
         </div>
 
         <footer>
-          Data: nflverse play-by-play (nflfastR). Contested-ball charting: FTN Data via nflverse
-          (CC-BY-SA 4.0). Deep means 20+ air yards; Hail Marys are excluded.
+          <p>
+            Built by{" "}
+            <a href="https://namath-website.vercel.app" target="_blank" rel="noreferrer">
+              Jacob Namath
+            </a>
+            .
+          </p>
+          <p>
+            Data: nflverse play-by-play (nflfastR). Contested-ball charting: FTN Data via nflverse
+            (CC-BY-SA 4.0). Deep means 20+ air yards; Hail Marys are excluded.
+          </p>
         </footer>
       </div>
 
